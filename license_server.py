@@ -20,7 +20,7 @@ ONLINE_SECONDS = 75
 #  ⚠️  ADMIN LOGIN CREDENTIALS — পরিবর্তন করুন!
 # ═══════════════════════════════════════════════════════════════
 ADMIN_USER = "admin"
-ADMIN_PASS = "admin"
+ADMIN_PASS = "Rubel2026"
 # ═══════════════════════════════════════════════════════════════
 
 
@@ -348,6 +348,7 @@ tr.row:hover td{background:#0F172A}
 .act-ban{background:#EF4444}.act-ban:hover{background:#DC2626}
 .act-unban{background:#10B981}.act-unban:hover{background:#059669}
 .act-del{background:#374151}.act-del:hover{background:#1F2937}
+.act-settings{background:#6366F1;color:#fff}.act-settings:hover{background:#4F46E5}
 .copy-btn{background:transparent;border:none;color:#64748B;cursor:pointer;
           font-size:11px;padding:2px 4px;margin-left:2px}
 .copy-btn:hover{color:#34D399}
@@ -715,7 +716,24 @@ function filterTable(){
   document.getElementById('visibleCount').textContent = visible + ' shown';
 }
 document.addEventListener('DOMContentLoaded', filterTable);
-setInterval(()=>location.reload(), 15000);
+setInterval(()=>{
+  // Skip reload if any modal is open
+  const settingsOpen = document.getElementById('settingsModal')?.classList.contains('show');
+  const genModalOpen = document.getElementById('modal')?.classList.contains('show');
+  if (settingsOpen || genModalOpen) return;
+
+  // Skip reload if user is typing in any field
+  const active = document.activeElement;
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) {
+    return;
+  }
+
+  // Skip reload if search box has text (user is viewing filtered results)
+  const searchEl = document.getElementById('search');
+  if (searchEl && searchEl.value.trim() !== '') return;
+
+  location.reload();
+}, 15000);
 document.getElementById('search').addEventListener('keydown', e=>{
   if(e.key === 'Escape'){ e.target.value=''; filterTable(); }
 });

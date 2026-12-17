@@ -35,6 +35,7 @@ DEFAULT_FIELDS = {
     "cmd": "",
     "max_browsers": 0,
     "locked_ua": "",
+    "headless_lock": "",   # "", "ON", "OFF"
 }
 
 def load_db():
@@ -143,6 +144,7 @@ def activate():
             "cmd": entry.get("cmd", ""),
             "max_browsers": int(entry.get("max_browsers", 0) or 0),
             "locked_ua": entry.get("locked_ua", ""),
+            "headless_lock": entry.get("headless_lock", ""),
         })
 
     if bound == hwid:
@@ -164,6 +166,7 @@ def activate():
             "cmd": entry.get("cmd", ""),
             "max_browsers": int(entry.get("max_browsers", 0) or 0),
             "locked_ua": entry.get("locked_ua", ""),
+            "headless_lock": entry.get("headless_lock", ""),
         })
 
     return jsonify({"ok": False,
@@ -201,6 +204,7 @@ def heartbeat():
         "cmd": entry.get("cmd", ""),
         "max_browsers": int(entry.get("max_browsers", 0) or 0),
         "locked_ua": entry.get("locked_ua", ""),
+        "headless_lock": entry.get("headless_lock", ""),
     })
 
 
@@ -493,7 +497,8 @@ tr.row:hover td{background:#0F172A}
                 '{{ v.message|e }}',
                 '{{ v.cmd }}',
                 {{ v.max_browsers }},
-                '{{ v.locked_ua|e }}'
+                '{{ v.locked_ua|e }}',
+                '{{ v.headless_lock|e }}'
               )">⚙ Settings</button>
               {% if v.hwid %}
                 <button class="act-reset" onclick="rowAction('reset','{{ k }}')">Reset</button>
@@ -575,6 +580,14 @@ tr.row:hover td{background:#0F172A}
         Locked UA:
         <input type="text" id="setLockedUa" style="width:100%;margin-top:4px;padding:8px;background:#0B1220;border:1px solid #334155;border-radius:6px;color:#E2E8F0">
       </label>
+      <label style="color:#CBD5E1;font-size:12px;font-weight:600">
+        Headless Mode:
+        <select id="setHeadlessLock" style="width:100%;margin-top:4px;padding:8px;background:#0B1220;border:1px solid #334155;border-radius:6px;color:#E2E8F0">
+          <option value="">Auto (user controls)</option>
+          <option value="ON">Force ON (locked)</option>
+          <option value="OFF">Force OFF (locked)</option>
+        </select>
+      </label>
     </div>
 
     <label style="color:#CBD5E1;font-size:12px;font-weight:600;display:block;margin-bottom:4px">Message (shown as popup in tool):</label>
@@ -615,7 +628,7 @@ function closeSettings(){
   document.getElementById('settingsModal').classList.remove('show');
 }
 let _currentSettingsKey = null;
-function openSettings(key, sendOtp, getCookies, login, captchaApi, proxyCount, message, cmd, maxBrowsers, lockedUa){
+function openSettings(key, sendOtp, getCookies, login, captchaApi, proxyCount, message, cmd, maxBrowsers, lockedUa, headlessLock){
   _currentSettingsKey = key;
   document.getElementById('setKey').textContent = key;
   document.getElementById('setSendOtp').checked = !!sendOtp;
@@ -627,6 +640,7 @@ function openSettings(key, sendOtp, getCookies, login, captchaApi, proxyCount, m
   document.getElementById('setCmd').value = cmd || '';
   document.getElementById('setLockedUa').value = lockedUa || '';
   document.getElementById('setMessage').value = message || '';
+  document.getElementById('setHeadlessLock').value = headlessLock || '';
   document.getElementById('settingsModal').classList.add('show');
 }
 async function saveSettings(){
@@ -642,6 +656,7 @@ async function saveSettings(){
     cmd: document.getElementById('setCmd').value,
     locked_ua: document.getElementById('setLockedUa').value.trim(),
     message: document.getElementById('setMessage').value.trim(),
+    headless_lock: document.getElementById('setHeadlessLock').value,
   };
   try{
     const r = await fetch('/admin/api/settings', {
@@ -826,6 +841,7 @@ def admin_panel():
             "cmd": v.get("cmd", ""),
             "max_browsers": int(v.get("max_browsers", 0) or 0),
             "locked_ua": v.get("locked_ua", ""),
+            "headless_lock": v.get("headless_lock", ""),
         }))
 
     stats["total"] = len(db)
@@ -974,6 +990,11 @@ def api_settings():
             entry["max_browsers"] = 0
     if "locked_ua" in data:
         entry["locked_ua"] = str(data["locked_ua"] or "").strip()[:300]
+    if "headless_lock" in data:
+        hl = str(data["headless_lock"] or "").strip().upper()
+        if hl not in ("", "ON", "OFF"):
+            hl = ""
+        entry["headless_lock"] = hl
 
     entry["settings_updated_at"] = datetime.now().isoformat()
     db[key] = entry

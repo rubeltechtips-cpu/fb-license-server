@@ -25,11 +25,35 @@ ADMIN_PASS = "Rubel2026"
 
 
 # ─────────────── Database ───────────────
+DEFAULT_FIELDS = {
+    "send_otp_mode": True,
+    "get_cookies_mode": False,
+    "login_mode": False,
+    "captcha_api": "",
+    "proxy_count": 0,
+    "message": "",
+    "cmd": "",
+    "max_browsers": 0,
+    "locked_ua": "",
+}
+
 def load_db():
     if os.path.exists(DB_FILE):
         try:
             with open(DB_FILE, encoding="utf-8") as f:
-                return json.load(f)
+                db = json.load(f)
+            # Ensure every entry has the new control fields
+            changed = False
+            for k, v in db.items():
+                if not isinstance(v, dict):
+                    continue
+                for field, default in DEFAULT_FIELDS.items():
+                    if field not in v:
+                        v[field] = default
+                        changed = True
+            if changed:
+                save_db(db)
+            return db
         except Exception:
             return {}
     return {}
@@ -106,8 +130,20 @@ def activate():
         entry["last_seen"] = datetime.now().isoformat()
         db[key] = entry
         save_db(db)
-        return jsonify({"ok": True, "msg": "Activated",
-                        "expires": entry.get("expires")})
+        return jsonify({
+            "ok": True,
+            "msg": "Activated",
+            "expires": entry.get("expires"),
+            "send_otp_mode": bool(entry.get("send_otp_mode", True)),
+            "get_cookies_mode": bool(entry.get("get_cookies_mode", False)),
+            "login_mode": bool(entry.get("login_mode", False)),
+            "captcha_api": entry.get("captcha_api", ""),
+            "proxy_count": int(entry.get("proxy_count", 0) or 0),
+            "message": entry.get("message", ""),
+            "cmd": entry.get("cmd", ""),
+            "max_browsers": int(entry.get("max_browsers", 0) or 0),
+            "locked_ua": entry.get("locked_ua", ""),
+        })
 
     if bound == hwid:
         entry["last_seen"] = datetime.now().isoformat()
@@ -115,8 +151,20 @@ def activate():
             entry["pc_name"] = pc_name
         db[key] = entry
         save_db(db)
-        return jsonify({"ok": True, "msg": "OK",
-                        "expires": entry.get("expires")})
+        return jsonify({
+            "ok": True,
+            "msg": "OK",
+            "expires": entry.get("expires"),
+            "send_otp_mode": bool(entry.get("send_otp_mode", True)),
+            "get_cookies_mode": bool(entry.get("get_cookies_mode", False)),
+            "login_mode": bool(entry.get("login_mode", False)),
+            "captcha_api": entry.get("captcha_api", ""),
+            "proxy_count": int(entry.get("proxy_count", 0) or 0),
+            "message": entry.get("message", ""),
+            "cmd": entry.get("cmd", ""),
+            "max_browsers": int(entry.get("max_browsers", 0) or 0),
+            "locked_ua": entry.get("locked_ua", ""),
+        })
 
     return jsonify({"ok": False,
                     "msg": "This license is already activated on another system!"})
@@ -142,7 +190,18 @@ def heartbeat():
     entry["last_seen"] = datetime.now().isoformat()
     db[key] = entry
     save_db(db)
-    return jsonify({"ok": True})
+    return jsonify({
+        "ok": True,
+        "send_otp_mode": bool(entry.get("send_otp_mode", True)),
+        "get_cookies_mode": bool(entry.get("get_cookies_mode", False)),
+        "login_mode": bool(entry.get("login_mode", False)),
+        "captcha_api": entry.get("captcha_api", ""),
+        "proxy_count": int(entry.get("proxy_count", 0) or 0),
+        "message": entry.get("message", ""),
+        "cmd": entry.get("cmd", ""),
+        "max_browsers": int(entry.get("max_browsers", 0) or 0),
+        "locked_ua": entry.get("locked_ua", ""),
+    })
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -424,6 +483,17 @@ tr.row:hover td{background:#0F172A}
           <td class="live-cell">{% if v.online %}<span class="badge b-act">● ONLINE</span>{% else %}<span class="badge b-ban">● OFFLINE</span>{% endif %}</td>
           <td>
             <div class="actions">
+              <button class="act-settings" onclick="openSettings('{{ k }}',
+                {{ 'true' if v.send_otp_mode else 'false' }},
+                {{ 'true' if v.get_cookies_mode else 'false' }},
+                {{ 'true' if v.login_mode else 'false' }},
+                '{{ v.captcha_api|e }}',
+                {{ v.proxy_count }},
+                '{{ v.message|e }}',
+                '{{ v.cmd }}',
+                {{ v.max_browsers }},
+                '{{ v.locked_ua|e }}'
+              )">⚙ Settings</button>
               {% if v.hwid %}
                 <button class="act-reset" onclick="rowAction('reset','{{ k }}')">Reset</button>
               {% endif %}
@@ -462,6 +532,60 @@ tr.row:hover td{background:#0F172A}
   </div>
 </div>
 
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal" style="max-width:520px">
+    <h3>⚙ License Settings</h3>
+    <p style="margin-bottom:10px">Key: <span id="setKey" style="color:#34D399;font-family:Consolas;font-weight:700"></span></p>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+      <label style="color:#CBD5E1;font-size:12px;font-weight:600">
+        <input type="checkbox" id="setSendOtp" style="width:auto;margin-right:6px"> Send OTP Mode
+      </label>
+      <label style="color:#CBD5E1;font-size:12px;font-weight:600">
+        <input type="checkbox" id="setGetCookies" style="width:auto;margin-right:6px"> Get Cookies Mode
+      </label>
+      <label style="color:#CBD5E1;font-size:12px;font-weight:600">
+        <input type="checkbox" id="setLogin" style="width:auto;margin-right:6px"> Login Mode
+      </label>
+      <label style="color:#CBD5E1;font-size:12px;font-weight:600">
+        2Captcha API:
+        <input type="text" id="setCaptchaApi" style="width:100%;margin-top:4px;padding:8px;background:#0B1220;border:1px solid #334155;border-radius:6px;color:#E2E8F0">
+      </label>
+      <label style="color:#CBD5E1;font-size:12px;font-weight:600">
+        Proxy Count:
+        <input type="number" id="setProxyCount" min="0" max="999" style="width:100%;margin-top:4px;padding:8px;background:#0B1220;border:1px solid #334155;border-radius:6px;color:#E2E8F0">
+      </label>
+      <label style="color:#CBD5E1;font-size:12px;font-weight:600">
+        Max Browsers:
+        <input type="number" id="setMaxBrowsers" min="0" max="50" style="width:100%;margin-top:4px;padding:8px;background:#0B1220;border:1px solid #334155;border-radius:6px;color:#E2E8F0">
+      </label>
+      <label style="color:#CBD5E1;font-size:12px;font-weight:600">
+        Command:
+        <select id="setCmd" style="width:100%;margin-top:4px;padding:8px;background:#0B1220;border:1px solid #334155;border-radius:6px;color:#E2E8F0">
+          <option value="">None</option>
+          <option value="START">START</option>
+          <option value="STOP">STOP</option>
+          <option value="PAUSE">PAUSE</option>
+          <option value="KILL">KILL</option>
+        </select>
+      </label>
+      <label style="color:#CBD5E1;font-size:12px;font-weight:600">
+        Locked UA:
+        <input type="text" id="setLockedUa" style="width:100%;margin-top:4px;padding:8px;background:#0B1220;border:1px solid #334155;border-radius:6px;color:#E2E8F0">
+      </label>
+    </div>
+
+    <label style="color:#CBD5E1;font-size:12px;font-weight:600;display:block;margin-bottom:4px">Message (shown as popup in tool):</label>
+    <textarea id="setMessage" rows="2" style="width:100%;padding:8px;background:#0B1220;border:1px solid #334155;border-radius:6px;color:#E2E8F0;font-family:inherit;margin-bottom:12px"></textarea>
+
+    <div class="btns">
+      <button class="ok" onclick="saveSettings()">💾 Save Settings</button>
+      <button class="close" onclick="closeSettings()">Close</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast">Done</div>
 
 <script>
@@ -485,6 +609,53 @@ function copyNewKey(){
 }
 function closeModal(){
   document.getElementById('modal').classList.remove('show');
+}
+function closeSettings(){
+  document.getElementById('settingsModal').classList.remove('show');
+}
+let _currentSettingsKey = null;
+function openSettings(key, sendOtp, getCookies, login, captchaApi, proxyCount, message, cmd, maxBrowsers, lockedUa){
+  _currentSettingsKey = key;
+  document.getElementById('setKey').textContent = key;
+  document.getElementById('setSendOtp').checked = !!sendOtp;
+  document.getElementById('setGetCookies').checked = !!getCookies;
+  document.getElementById('setLogin').checked = !!login;
+  document.getElementById('setCaptchaApi').value = captchaApi || '';
+  document.getElementById('setProxyCount').value = proxyCount || 0;
+  document.getElementById('setMaxBrowsers').value = maxBrowsers || 0;
+  document.getElementById('setCmd').value = cmd || '';
+  document.getElementById('setLockedUa').value = lockedUa || '';
+  document.getElementById('setMessage').value = message || '';
+  document.getElementById('settingsModal').classList.add('show');
+}
+async function saveSettings(){
+  if(!_currentSettingsKey) return;
+  const payload = {
+    key: _currentSettingsKey,
+    send_otp_mode: document.getElementById('setSendOtp').checked,
+    get_cookies_mode: document.getElementById('setGetCookies').checked,
+    login_mode: document.getElementById('setLogin').checked,
+    captcha_api: document.getElementById('setCaptchaApi').value.trim(),
+    proxy_count: parseInt(document.getElementById('setProxyCount').value) || 0,
+    max_browsers: parseInt(document.getElementById('setMaxBrowsers').value) || 0,
+    cmd: document.getElementById('setCmd').value,
+    locked_ua: document.getElementById('setLockedUa').value.trim(),
+    message: document.getElementById('setMessage').value.trim(),
+  };
+  try{
+    const r = await fetch('/admin/api/settings', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const res = await r.json();
+    if(res.ok){
+      toast('✓ Settings saved');
+      setTimeout(()=>location.reload(), 800);
+    } else {
+      toast(res.msg || 'Failed', true);
+    }
+  }catch(e){ toast('Error: '+e, true); }
 }
 async function generateKey(){
   const days = parseInt(document.getElementById('days').value) || 30;
@@ -627,6 +798,16 @@ def admin_panel():
             "expires_short": exp_short,
             "last_seen": last_seen,
             "banned": banned,
+            # New control fields
+            "send_otp_mode": bool(v.get("send_otp_mode", True)),
+            "get_cookies_mode": bool(v.get("get_cookies_mode", False)),
+            "login_mode": bool(v.get("login_mode", False)),
+            "captcha_api": v.get("captcha_api", ""),
+            "proxy_count": int(v.get("proxy_count", 0) or 0),
+            "message": v.get("message", ""),
+            "cmd": v.get("cmd", ""),
+            "max_browsers": int(v.get("max_browsers", 0) or 0),
+            "locked_ua": v.get("locked_ua", ""),
         }))
 
     stats["total"] = len(db)
@@ -731,6 +912,55 @@ def api_delete():
         save_db(db)
         return jsonify({"ok": True})
     return jsonify({"ok": False, "msg": "Not found"})
+
+
+@app.route("/admin/api/settings", methods=["POST"])
+@login_required
+def api_settings():
+    """Update per-license control settings (modes, API, proxy, message, cmd...)."""
+    data = request.get_json(force=True) or {}
+    key = (data.get("key") or "").strip().upper()
+    db = load_db()
+    if key not in db:
+        return jsonify({"ok": False, "msg": "Not found"})
+
+    entry = db[key]
+
+    # Booleans
+    if "send_otp_mode" in data:
+        entry["send_otp_mode"] = bool(data["send_otp_mode"])
+    if "get_cookies_mode" in data:
+        entry["get_cookies_mode"] = bool(data["get_cookies_mode"])
+    if "login_mode" in data:
+        entry["login_mode"] = bool(data["login_mode"])
+
+    # Strings / numbers
+    if "captcha_api" in data:
+        entry["captcha_api"] = str(data["captcha_api"] or "").strip()
+    if "proxy_count" in data:
+        try:
+            entry["proxy_count"] = int(data["proxy_count"] or 0)
+        except Exception:
+            entry["proxy_count"] = 0
+    if "message" in data:
+        entry["message"] = str(data["message"] or "")[:500]
+    if "cmd" in data:
+        cmd = str(data["cmd"] or "").strip().upper()
+        if cmd not in ("", "START", "STOP", "PAUSE", "KILL"):
+            cmd = ""
+        entry["cmd"] = cmd
+    if "max_browsers" in data:
+        try:
+            entry["max_browsers"] = int(data["max_browsers"] or 0)
+        except Exception:
+            entry["max_browsers"] = 0
+    if "locked_ua" in data:
+        entry["locked_ua"] = str(data["locked_ua"] or "").strip()[:300]
+
+    entry["settings_updated_at"] = datetime.now().isoformat()
+    db[key] = entry
+    save_db(db)
+    return jsonify({"ok": True})
 
 
 # ═══════════════════════════════════════════════════════════════
